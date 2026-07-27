@@ -19,7 +19,8 @@ const configPathEnvironment = "UNUI_CONFIG_PATH"
 var ErrInvalidRegistry = errors.New("invalid registry")
 
 type Values struct {
-	Registry string `json:"registry,omitempty"`
+	Registry                   string `json:"registry,omitempty"`
+	SkillVerifiedForCLIVersion string `json:"skillVerifiedForCliVersion,omitempty"`
 }
 
 type Store struct {
@@ -62,25 +63,26 @@ func (s Store) SetRegistry(value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path, err := s.Path()
+	values, err := s.Load()
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return "", err
-	}
-	payload, err := json.MarshalIndent(Values{Registry: registry}, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	payload = append(payload, '\n')
-	if err := os.WriteFile(path, payload, 0o600); err != nil {
+	values.Registry = registry
+	if err := s.save(values); err != nil {
 		return "", err
 	}
 	return registry, nil
 }
 
 func (s Store) ResetRegistry() error {
+	values, err := s.Load()
+	if err != nil {
+		return err
+	}
+	values.Registry = ""
+	if values.SkillVerifiedForCLIVersion != "" {
+		return s.save(values)
+	}
 	path, err := s.Path()
 	if err != nil {
 		return err
@@ -90,6 +92,15 @@ func (s Store) ResetRegistry() error {
 		return nil
 	}
 	return err
+}
+
+func (s Store) SetSkillVerifiedForCLIVersion(version string) error {
+	values, err := s.Load()
+	if err != nil {
+		return err
+	}
+	values.SkillVerifiedForCLIVersion = strings.TrimSpace(version)
+	return s.save(values)
 }
 
 func (s Store) Path() (string, error) {
@@ -107,6 +118,28 @@ func (v Values) EffectiveRegistry() string {
 		return DefaultRegistry
 	}
 	return v.Registry
+}
+
+func (v Values) SkillVerifiedFor(version string) bool {
+	version = strings.TrimSpace(version)
+	return version != "" &&
+		strings.TrimSpace(v.SkillVerifiedForCLIVersion) == version
+}
+
+func (s Store) save(values Values) error {
+	path, err := s.Path()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	payload, err := json.MarshalIndent(values, "", "  ")
+	if err != nil {
+		return err
+	}
+	payload = append(payload, '\n')
+	return os.WriteFile(path, payload, 0o600)
 }
 
 func NormalizeRegistry(value string) (string, error) {

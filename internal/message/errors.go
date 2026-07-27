@@ -298,6 +298,30 @@ func SkillInstallFailed() ErrorText {
 	}
 }
 
+func SkillUpdateRequired() ErrorText {
+	return ErrorText{
+		Title:   "Skill update required",
+		Message: "The bundled skill has not been verified for this CLI version.",
+		Hint:    "Run `unui skill update` before using `unui ask`.",
+	}
+}
+
+func ManualSkillConfirmationRequired() ErrorText {
+	return ErrorText{
+		Title:   "Confirmation required",
+		Message: "Manual skill configuration requires explicit confirmation.",
+		Hint:    "Run `unui skill show --yes --json` if you understand how to configure the skill manually.",
+	}
+}
+
+func SkillShowCanceled() ErrorText {
+	return ErrorText{
+		Title:   "Skill display canceled",
+		Message: "The bundled skill was not displayed or marked as verified.",
+		Hint:    "Run `unui skill update` to use the default managed installation.",
+	}
+}
+
 func InstallationNotDetected() ErrorText {
 	return ErrorText{
 		Title:   "Installation method not detected",

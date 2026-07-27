@@ -77,6 +77,40 @@ func TestStorePreservesExistingConfigPermissions(t *testing.T) {
 	}
 }
 
+func TestStorePreservesSkillVerificationWhenRegistryChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	configStore := Store{FilePath: path}
+	if err := configStore.SetSkillVerifiedForCLIVersion("0.2.0"); err != nil {
+		t.Fatalf("verify skill: %v", err)
+	}
+	if _, err := configStore.SetRegistry("http://127.0.0.1:3001"); err != nil {
+		t.Fatalf("set registry: %v", err)
+	}
+	if err := configStore.ResetRegistry(); err != nil {
+		t.Fatalf("reset registry: %v", err)
+	}
+
+	values, err := configStore.Load()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if values.Registry != "" ||
+		values.SkillVerifiedForCLIVersion != "0.2.0" ||
+		!values.SkillVerifiedFor("0.2.0") {
+		t.Fatalf("unexpected saved values: %#v", values)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("config with skill verification must be preserved: %v", err)
+	}
+}
+
+func TestMissingSkillVerificationIsExpired(t *testing.T) {
+	values := Values{}
+	if values.SkillVerifiedFor("0.1.0") {
+		t.Fatal("missing skill verification must not match the CLI version")
+	}
+}
+
 func TestStoreUsesUnuiHome(t *testing.T) {
 	directory := t.TempDir()
 	t.Setenv(configPathEnvironment, "")

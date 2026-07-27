@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/unix/unui/internal/buildinfo"
 	cliconfig "github.com/unix/unui/internal/config"
 	"github.com/unix/unui/internal/output"
 	"github.com/unix/unui/internal/proof"
@@ -435,8 +436,14 @@ func prepareAccessTest(
 	directory := t.TempDir()
 	t.Setenv("UNUI_CONFIG_PATH", filepath.Join(directory, "config.json"))
 	t.Setenv("UNUI_CREDENTIALS_PATH", filepath.Join(directory, "credentials.json"))
-	if _, err := cliconfig.DefaultStore().SetRegistry(registry); err != nil {
+	configStore := cliconfig.DefaultStore()
+	if _, err := configStore.SetRegistry(registry); err != nil {
 		t.Fatalf("set registry: %v", err)
+	}
+	if err := configStore.SetSkillVerifiedForCLIVersion(
+		buildinfo.Read().Version,
+	); err != nil {
+		t.Fatalf("verify skill: %v", err)
 	}
 	if err := store.Save(store.Credentials{
 		DeviceID:   device.DeviceID,

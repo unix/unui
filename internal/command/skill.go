@@ -2,6 +2,7 @@ package command
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 
@@ -22,7 +23,18 @@ type showSkillData struct {
 	CLIVersion   string `json:"cliVersion"`
 	SkillVersion string `json:"skillVersion"`
 	Text         string `json:"text"`
+	Warning      string `json:"warning"`
 }
+
+const manualSkillWarning = `Warning: Advanced command
+
+` + "`unui skill show`" + ` prints the bundled skill but does not install or configure it.
+Continue only if you know how to add this skill to your agent manually.
+
+If you continue, unUI will mark the skill as verified for the current CLI version.
+For the default managed setup, cancel and run ` + "`unui skill update`" + ` instead.`
+
+const manualSkillConfirmation = "I understand how to configure the skill manually. Continue?"
 
 func (a *app) skillCommand() *cobra.Command {
 	command := &cobra.Command{
@@ -109,10 +121,15 @@ func (a *app) updateSkillCommand() *cobra.Command {
 					),
 				)
 			}
+			if err := a.configStore.SetSkillVerifiedForCLIVersion(
+				a.buildInfo.Version,
+			); err != nil {
+				return configCommandError(err)
+			}
 			return a.printer().Success(
 				updateSkillData{
 					CLIVersion:   a.buildInfo.Version,
-					SkillVersion: bundledskill.Version,
+					SkillVersion: a.buildInfo.Version,
 					Targets:      targets,
 				},
 				strings.Join(lines, "\n"),
@@ -130,25 +147,99 @@ func (a *app) updateSkillCommand() *cobra.Command {
 }
 
 func (a *app) showSkillCommand() *cobra.Command {
-	return &cobra.Command{
+	var yes bool
+	command := &cobra.Command{
 		Use:   "show",
 		Short: "Print the bundled skill text",
 		Args:  noArgs,
 		Example: `  unui skill show
-  unui skill show --json`,
-		RunE: func(_ *cobra.Command, _ []string) error {
+  unui skill show --yes
+  unui skill show --yes --json`,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if a.json && !yes {
+				return newCommandError(
+					"CONFIRMATION_REQUIRED",
+					message.ManualSkillConfirmationRequired(),
+					map[string]any{"option": "--yes"},
+				)
+			}
+			confirmation := manualSkillConfirmation
+			if !a.json {
+				warningPrinter := a.printer()
+				warningPrinter.Stdout = cmd.ErrOrStderr()
+				warning := strings.Join(
+					[]string{
+						warningPrinter.Warning("Advanced command"),
+						"  `unui skill show` prints the bundled skill without installing or configuring it.",
+						"  Continue only if you know how to add it to your agent manually.",
+						"",
+						warningPrinter.Info(
+							"Verification",
+							"Continuing marks the skill as verified for unUI CLI "+a.buildInfo.Version+".",
+						),
+						warningPrinter.Info(
+							"Default setup",
+							"Cancel and run `unui skill update` instead.",
+						),
+					},
+					"\n",
+				)
+				if _, err := fmt.Fprintf(
+					cmd.ErrOrStderr(),
+					"%s\n\n",
+					warning,
+				); err != nil {
+					return internalError("OUTPUT_FAILED", err)
+				}
+				confirmation = warningPrinter.Info(
+					"Confirm",
+					manualSkillConfirmation,
+				)
+			}
+			if !yes {
+				confirmed, err := promptForConfirmation(
+					cmd.InOrStdin(),
+					cmd.ErrOrStderr(),
+					confirmation,
+				)
+				if err != nil {
+					return internalError("PROMPT_FAILED", err)
+				}
+				if !confirmed {
+					return newCommandError(
+						"SKILL_SHOW_CANCELED",
+						message.SkillShowCanceled(),
+						nil,
+					)
+				}
+			}
 			text, err := bundledskill.Text()
 			if err != nil {
 				return internalError("SKILL_BUNDLE_UNAVAILABLE", err)
 			}
+			if err := a.configStore.SetSkillVerifiedForCLIVersion(
+				a.buildInfo.Version,
+			); err != nil {
+				return configCommandError(err)
+			}
 			return a.printer().Success(
 				showSkillData{
 					CLIVersion:   a.buildInfo.Version,
-					SkillVersion: bundledskill.Version,
+					SkillVersion: a.buildInfo.Version,
 					Text:         text,
+					Warning:      manualSkillWarning,
 				},
 				strings.TrimSuffix(text, "\n"),
 			)
 		},
 	}
+	command.Flags().BoolVarP(
+		&yes,
+		"yes",
+		"Y",
+		false,
+		"confirm manual skill configuration",
+	)
+	command.Flags().SortFlags = false
+	return command
 }

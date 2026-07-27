@@ -29,6 +29,9 @@ func (a *app) askCommand() *cobra.Command {
 			)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := a.requireSkillVerification(); err != nil {
+				return err
+			}
 			ctx, cancel := a.context(cmd.Context())
 			defer cancel()
 			credentials, err := a.credentialsWithAccess(ctx)
@@ -70,4 +73,22 @@ func (a *app) askCommand() *cobra.Command {
 	)
 	command.Flags().SortFlags = false
 	return registryCommand(command)
+}
+
+func (a *app) requireSkillVerification() error {
+	values, err := a.configStore.Load()
+	if err != nil {
+		return configCommandError(err)
+	}
+	if values.SkillVerifiedFor(a.buildInfo.Version) {
+		return nil
+	}
+	return newCommandError(
+		"SKILL_UPDATE_REQUIRED",
+		message.SkillUpdateRequired(),
+		map[string]any{
+			"cliVersion":                 a.buildInfo.Version,
+			"skillVerifiedForCliVersion": values.SkillVerifiedForCLIVersion,
+		},
+	)
 }

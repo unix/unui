@@ -5,10 +5,7 @@ import (
 	"io/fs"
 )
 
-const (
-	Name    = "unui"
-	Version = "1"
-)
+const Name = "unui"
 
 //go:embed unui
 var embedded embed.FS

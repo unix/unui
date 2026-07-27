@@ -28,23 +28,31 @@ coding agent:
 
 ```sh
 unui auth login
-unui skill update --client codex
+unui skill update
 ```
 
 The login command opens a browser authorization page. After approval,
 `unui skill update` creates or replaces the skill included in the CLI source
 and release.
+Run it once after every CLI installation or update. `unui ask` remains
+unavailable until the bundled skill has been verified for the running CLI
+version.
 One device can stay authorized per account; a successful login automatically
 signs out the previous device.
 
 Use `$unui` in Codex or `/unui` in Claude Code and Cursor for later interface
 tasks. The skill calls `unui ask` and applies the returned Evidence Pack.
 
-Print the available bundled skill text without installing it:
+Advanced users who configure unsupported or custom agents manually can print
+the bundled skill without installing it:
 
 ```sh
 unui skill show
 ```
+
+The command explains the manual-installation responsibility and asks for
+confirmation. Use `-Y` or `--yes` to confirm non-interactively. A successful
+`unui skill show` marks the skill as verified for the running CLI version.
 
 ## CI and agents
 
@@ -53,7 +61,6 @@ Add `--json` when CI or a coding agent needs machine-readable output:
 ```sh
 unui auth show --json
 unui skill update --client codex --json
-unui skill show --json
 unui ask "Build a dense SaaS billing settings page" --json
 ```
 
@@ -79,6 +86,7 @@ newer version is available:
 
 ```sh
 unui update
+unui skill update
 ```
 
 If the installed version is current, unUI reports that it is already up to
