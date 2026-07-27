@@ -6,6 +6,17 @@ between version tags.
 
 ## Unreleased
 
+## v0.4.0 - 2026-07-28
+
+- Require the bundled skill to be updated or manually verified after each CLI
+  installation or update before `unui ask` can run.
+- Add guarded interactive output for `unui skill show`, with explicit
+  confirmation and non-interactive `--yes` support.
+- Preserve registry and skill verification settings independently when
+  updating CLI configuration.
+- Expand the bundled skill with evidence confidence, synthesis, and visual
+  verification guidance.
+
 ## v0.3.1 - 2026-07-25
 
 - Map design evidence timeouts and oversized queries to stable, actionable CLI
