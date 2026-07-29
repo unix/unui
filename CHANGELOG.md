@@ -6,6 +6,12 @@ between version tags.
 
 ## Unreleased
 
+## v0.5.1 - 2026-07-29
+
+- Remove the redundant `unui config path` command because `unui config show`
+  already reports the configuration file path.
+- Align short and long option prefixes consistently in command help output.
+
 ## v0.5.0 - 2026-07-29
 
 - Align `unui ask` with the service evidence limit by accepting one to five
