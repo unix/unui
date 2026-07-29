@@ -31,10 +31,10 @@ func InvalidLimit(limit int) ErrorText {
 	return ErrorText{
 		Title: "Invalid limit",
 		Message: fmt.Sprintf(
-			"`--limit` must be between 1 and 12; received %d.",
+			"`--limit` must be between 1 and 5; received %d.",
 			limit,
 		),
-		Hint: "Choose a value from 1 to 12 and run the command again.",
+		Hint: "Choose a value from 1 to 5 and run the command again.",
 	}
 }
 

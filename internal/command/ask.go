@@ -17,9 +17,9 @@ func (a *app) askCommand() *cobra.Command {
 		Long:  "Request focused design evidence that a coding agent can use to implement a specific interface task.",
 		Args:  exactArgs("task"),
 		Example: `  unui ask "Build a dense SaaS billing settings page"
-  unui ask "Design a pricing comparison" --category pricing --limit 6 --json`,
+  unui ask "Design a pricing comparison" --category pricing --limit 5 --json`,
 		PreRunE: func(_ *cobra.Command, _ []string) error {
-			if limit >= 1 && limit <= 12 {
+			if limit >= 1 && limit <= 5 {
 				return nil
 			}
 			return newCommandError(
@@ -68,7 +68,7 @@ func (a *app) askCommand() *cobra.Command {
 	command.Flags().IntVar(
 		&limit,
 		"limit",
-		8,
+		4,
 		"maximum evidence references",
 	)
 	command.Flags().SortFlags = false
