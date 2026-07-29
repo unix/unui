@@ -236,6 +236,44 @@ func TestHelpDocumentsVersionFlags(t *testing.T) {
 	}
 }
 
+func TestHelpAlignsShortAndLongOptions(t *testing.T) {
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	exitCode := execute(
+		[]string{"config", "reset", "--help", "--no-color"},
+		&stdout,
+		&stderr,
+		testBuildInfo,
+	)
+	if exitCode != 0 {
+		t.Fatalf("unexpected exit code: %d", exitCode)
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr must be empty: %q", stderr.String())
+	}
+
+	var registryLine string
+	var helpLine string
+	for line := range strings.SplitSeq(stdout.String(), "\n") {
+		if strings.Contains(line, "reset the registry to its default") {
+			registryLine = line
+		}
+		if strings.Contains(line, "-h, --help") {
+			helpLine = line
+		}
+	}
+	if registryLine == "" || helpLine == "" {
+		t.Fatalf("help is missing expected options:\n%s", stdout.String())
+	}
+	if strings.Index(registryLine, "-") != strings.Index(helpLine, "-") {
+		t.Fatalf(
+			"option prefixes are not aligned:\n%s\n%s",
+			registryLine,
+			helpLine,
+		)
+	}
+}
+
 func TestProfileOptionIsNotAvailable(t *testing.T) {
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer

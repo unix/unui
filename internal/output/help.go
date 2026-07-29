@@ -145,7 +145,7 @@ func flagItems(flags *pflag.FlagSet) []HelpItem {
 }
 
 func flagLabel(flag *pflag.Flag) string {
-	name := "    --" + flag.Name
+	name := "  --" + flag.Name
 	if flag.Shorthand != "" {
 		name = "  -" + flag.Shorthand + ", --" + flag.Name
 	}
