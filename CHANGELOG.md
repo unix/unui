@@ -6,6 +6,15 @@ between version tags.
 
 ## Unreleased
 
+## v0.5.0 - 2026-07-29
+
+- Align `unui ask` with the service evidence limit by accepting one to five
+  references and using four by default.
+- Let development builds use the bundled skill without overwriting persisted
+  verification for released CLI versions.
+- Streamline the bundled skill around compact queries, the strongest matching
+  structural reference, and focused visual and behavioral evidence.
+
 ## v0.4.0 - 2026-07-28
 
 - Require the bundled skill to be updated or manually verified after each CLI
