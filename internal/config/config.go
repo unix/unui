@@ -15,6 +15,7 @@ import (
 const DefaultRegistry = "https://api.unui.cc"
 
 const configPathEnvironment = "UNUI_CONFIG_PATH"
+const developmentVersion = "dev"
 
 var ErrInvalidRegistry = errors.New("invalid registry")
 
@@ -95,11 +96,15 @@ func (s Store) ResetRegistry() error {
 }
 
 func (s Store) SetSkillVerifiedForCLIVersion(version string) error {
+	version = strings.TrimSpace(version)
+	if version == developmentVersion {
+		return nil
+	}
 	values, err := s.Load()
 	if err != nil {
 		return err
 	}
-	values.SkillVerifiedForCLIVersion = strings.TrimSpace(version)
+	values.SkillVerifiedForCLIVersion = version
 	return s.save(values)
 }
 
@@ -122,6 +127,9 @@ func (v Values) EffectiveRegistry() string {
 
 func (v Values) SkillVerifiedFor(version string) bool {
 	version = strings.TrimSpace(version)
+	if version == developmentVersion {
+		return true
+	}
 	return version != "" &&
 		strings.TrimSpace(v.SkillVerifiedForCLIVersion) == version
 }

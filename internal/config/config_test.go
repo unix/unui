@@ -111,6 +111,48 @@ func TestMissingSkillVerificationIsExpired(t *testing.T) {
 	}
 }
 
+func TestDevelopmentCLIVersionDoesNotRequireSkillVerification(t *testing.T) {
+	values := Values{}
+	if !values.SkillVerifiedFor(developmentVersion) {
+		t.Fatal("development CLI version must not require skill verification")
+	}
+}
+
+func TestStoreSkipsDevelopmentSkillVerification(t *testing.T) {
+	t.Run("missing config", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "config.json")
+		configStore := Store{FilePath: path}
+		if err := configStore.SetSkillVerifiedForCLIVersion(
+			developmentVersion,
+		); err != nil {
+			t.Fatalf("skip development verification: %v", err)
+		}
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("development verification must not create config: %v", err)
+		}
+	})
+
+	t.Run("existing verification", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "config.json")
+		configStore := Store{FilePath: path}
+		if err := configStore.SetSkillVerifiedForCLIVersion("0.2.0"); err != nil {
+			t.Fatalf("verify released version: %v", err)
+		}
+		if err := configStore.SetSkillVerifiedForCLIVersion(
+			developmentVersion,
+		); err != nil {
+			t.Fatalf("skip development verification: %v", err)
+		}
+		values, err := configStore.Load()
+		if err != nil {
+			t.Fatalf("load config: %v", err)
+		}
+		if values.SkillVerifiedForCLIVersion != "0.2.0" {
+			t.Fatalf("development version replaced verification: %#v", values)
+		}
+	})
+}
+
 func TestStoreUsesUnuiHome(t *testing.T) {
 	directory := t.TempDir()
 	t.Setenv(configPathEnvironment, "")
