@@ -663,10 +663,7 @@ func TestConfigGetRegistryWritesOnlyValueInHumanMode(t *testing.T) {
 	}
 }
 
-func TestConfigPathDoesNotRequireConfigFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "missing", "config.json")
-	t.Setenv("UNUI_CONFIG_PATH", path)
-
+func TestConfigPathCommandIsNotAvailable(t *testing.T) {
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	exitCode := Execute(
@@ -674,14 +671,14 @@ func TestConfigPathDoesNotRequireConfigFile(t *testing.T) {
 		&stdout,
 		&stderr,
 	)
-	if exitCode != 0 {
-		t.Fatalf("unexpected exit code: %d\n%s", exitCode, stderr.String())
+	if exitCode == 0 {
+		t.Fatal("expected a non-zero exit code")
 	}
-	if stderr.Len() != 0 {
-		t.Fatalf("stderr must be empty: %q", stderr.String())
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout must be empty: %q", stdout.String())
 	}
-	if stdout.String() != path+"\n" {
-		t.Fatalf("unexpected config path: %q", stdout.String())
+	if !strings.Contains(stderr.String(), "Unknown command") {
+		t.Fatalf("unexpected error:\n%s", stderr.String())
 	}
 }
 

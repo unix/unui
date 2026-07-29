@@ -13,13 +13,19 @@ func (a *app) configCommand() *cobra.Command {
 		Use:   "config [command]",
 		Short: "Manage CLI configuration",
 		Long:  "Inspect and manage the local unUI CLI configuration.",
+		Args:  rootArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if a.json {
+				return a.printer().Help(cmd, a.buildInfo.Version)
+			}
+			return cmd.Help()
+		},
 	}
 	config.AddCommand(
 		a.configShowCommand(),
 		a.configGetCommand(),
 		a.configSetCommand(),
 		a.configResetCommand(),
-		a.configPathCommand(),
 	)
 	return config
 }
@@ -140,24 +146,4 @@ func (a *app) configResetCommand() *cobra.Command {
 	)
 	command.Flags().SortFlags = false
 	return command
-}
-
-func (a *app) configPathCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:   "path",
-		Short: "Print the CLI configuration file path",
-		Args:  noArgs,
-		Example: `  unui config path
-  unui config path --json`,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			path, err := a.configStore.Path()
-			if err != nil {
-				return configCommandError(err)
-			}
-			return a.printer().Success(
-				map[string]any{"path": path},
-				path,
-			)
-		},
-	}
 }
