@@ -6,6 +6,10 @@ dist/
 # Test coverage
 coverage.out
 
+# Evaluation outputs
+/evals/node_modules/
+/evals/runs/
+
 # Editor and system files
 .DS_Store
 .idea/
