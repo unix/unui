@@ -104,6 +104,61 @@ func TestStorePreservesSkillVerificationWhenRegistryChanges(t *testing.T) {
 	}
 }
 
+func TestStoreSetsThemeAndUsesDefaultWhenUnset(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	configStore := Store{FilePath: path}
+
+	values, err := configStore.Load()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if values.EffectiveTheme() != "default" {
+		t.Fatalf("unexpected default theme: %q", values.EffectiveTheme())
+	}
+	if err := configStore.SetTheme("warm-gray"); err != nil {
+		t.Fatalf("set theme: %v", err)
+	}
+	values, err = configStore.Load()
+	if err != nil {
+		t.Fatalf("load theme config: %v", err)
+	}
+	if values.Theme != "warm-gray" || values.EffectiveTheme() != "warm-gray" {
+		t.Fatalf("unexpected theme config: %#v", values)
+	}
+	if err := configStore.SetTheme("default"); err != nil {
+		t.Fatalf("activate default theme: %v", err)
+	}
+	values, err = configStore.Load()
+	if err != nil {
+		t.Fatalf("load default theme config: %v", err)
+	}
+	if values.Theme != "" || values.EffectiveTheme() != "default" {
+		t.Fatalf("unexpected reset theme config: %#v", values)
+	}
+}
+
+func TestResetRegistryPreservesConfiguredTheme(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	configStore := Store{FilePath: path}
+	if err := configStore.SetTheme("warm-gray"); err != nil {
+		t.Fatalf("set theme: %v", err)
+	}
+	if _, err := configStore.SetRegistry("http://127.0.0.1:3001"); err != nil {
+		t.Fatalf("set registry: %v", err)
+	}
+	if err := configStore.ResetRegistry(); err != nil {
+		t.Fatalf("reset registry: %v", err)
+	}
+
+	values, err := configStore.Load()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if values.Registry != "" || values.Theme != "warm-gray" {
+		t.Fatalf("unexpected config: %#v", values)
+	}
+}
+
 func TestMissingSkillVerificationIsExpired(t *testing.T) {
 	values := Values{}
 	if values.SkillVerifiedFor("0.1.0") {

@@ -182,6 +182,65 @@ func ConfigUnavailable() ErrorText {
 	}
 }
 
+func ThemeNameRequired() ErrorText {
+	return ErrorText{
+		Title:   "Theme name required",
+		Message: "JSON mode cannot prompt for a theme name.",
+		Hint:    "Run `unui theme new --name <theme-name> --json`.",
+	}
+}
+
+func InvalidThemeName(name string) ErrorText {
+	return ErrorText{
+		Title: "Invalid theme name",
+		Message: fmt.Sprintf(
+			"%q is not a valid theme name.",
+			name,
+		),
+		Hint: "Use up to 64 lowercase letters separated by single hyphens.",
+	}
+}
+
+func DefaultThemeImmutable() ErrorText {
+	return ErrorText{
+		Title:   "Default theme cannot be changed",
+		Message: "The built-in `default` theme cannot be created or removed.",
+		Hint:    "Run `unui theme new` to create an editable fork of the default theme.",
+	}
+}
+
+func ThemeAlreadyExists(name string) ErrorText {
+	return ErrorText{
+		Title:   "Theme already exists",
+		Message: fmt.Sprintf("A local theme named %q already exists.", name),
+		Hint:    "Choose another name or edit the existing theme file.",
+	}
+}
+
+func ThemeNotFound(name string) ErrorText {
+	return ErrorText{
+		Title:   "Theme not found",
+		Message: fmt.Sprintf("No usable local theme named %q exists.", name),
+		Hint:    "Run `unui theme list` to see the available themes.",
+	}
+}
+
+func ActiveThemeRemoveForbidden(name string) ErrorText {
+	return ErrorText{
+		Title:   "Active theme cannot be removed",
+		Message: fmt.Sprintf("The theme %q is currently active.", name),
+		Hint:    "Activate another theme before removing this one.",
+	}
+}
+
+func ThemeStoreUnavailable() ErrorText {
+	return ErrorText{
+		Title:   "Local themes are unavailable",
+		Message: "unUI could not read or update the local theme directory.",
+		Hint:    "Check the theme directory and file permissions, then run the command again.",
+	}
+}
+
 func RequestConflict() ErrorText {
 	return ErrorText{
 		Title:   "Request could not be completed",

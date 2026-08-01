@@ -43,6 +43,32 @@ signs out the previous device.
 Use `$unui` in Codex or `/unui` in Claude Code and Cursor for later interface
 tasks. The skill calls `unui ask` and applies the returned Evidence Pack.
 
+## Local themes
+
+The bundled skill uses a local theme only when the target project does not
+already provide an established Tailwind CSS theme. Inspect the built-in default
+theme and list the available themes with:
+
+```sh
+unui theme show
+unui theme list
+unui theme why
+```
+
+Create an editable fork of the built-in `default` theme, then activate it when
+it is ready:
+
+```sh
+unui theme new
+unui theme activate --name warm-gray
+```
+
+Theme names contain lowercase letters separated by single hyphens. Custom
+themes are stored under `~/.unui/themes`; `default` is built into the CLI and
+cannot be removed. If an active custom theme file is deleted manually,
+`unui theme show` continues with the built-in default while the other theme
+commands preserve and report the missing configured name.
+
 Advanced users who configure unsupported or custom agents manually can print
 the bundled skill without installing it:
 

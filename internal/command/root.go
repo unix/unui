@@ -21,6 +21,7 @@ import (
 	"github.com/unix/unui/internal/output"
 	"github.com/unix/unui/internal/proof"
 	"github.com/unix/unui/internal/store"
+	"github.com/unix/unui/internal/theme"
 )
 
 const (
@@ -43,6 +44,7 @@ type app struct {
 	showVersion    bool
 	stderr         io.Writer
 	stdout         io.Writer
+	themeStore     theme.Store
 	verbose        bool
 }
 
@@ -72,6 +74,7 @@ func execute(
 		removeInstall:  installation.Remove,
 		stderr:         stderr,
 		stdout:         stdout,
+		themeStore:     theme.DefaultStore(),
 		verbose:        containsEnabledFlag(args, "verbose"),
 	}
 	root := application.rootCommand()
@@ -120,12 +123,13 @@ func (a *app) rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "unui [command]",
 		Short: "Design evidence for any coding agent",
-		Long: "Retrieve focused unUI design evidence, manage device authentication, " +
+		Long: "Retrieve focused unUI design evidence, manage local themes and device authentication, " +
 			"manage the bundled unUI skill, and inspect CLI readiness from any coding agent.",
 		Example: `  unui auth login
-  unui skill update --client codex
-  unui ask "Build a dense SaaS billing settings page" --json
-  unui doctor`,
+	  unui skill update --client codex
+	  unui ask "Build a dense SaaS billing settings page" --json
+	  unui theme list
+	  unui doctor`,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		Args:          rootArgs,
@@ -193,6 +197,7 @@ func (a *app) rootCommand() *cobra.Command {
 		a.uninstallCommand(),
 		a.updateCommand(),
 		a.skillCommand(),
+		a.themeCommand(),
 	)
 	return root
 }

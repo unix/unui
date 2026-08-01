@@ -22,6 +22,7 @@ var ErrInvalidRegistry = errors.New("invalid registry")
 type Values struct {
 	Registry                   string `json:"registry,omitempty"`
 	SkillVerifiedForCLIVersion string `json:"skillVerifiedForCliVersion,omitempty"`
+	Theme                      string `json:"theme,omitempty"`
 }
 
 type Store struct {
@@ -81,7 +82,7 @@ func (s Store) ResetRegistry() error {
 		return err
 	}
 	values.Registry = ""
-	if values.SkillVerifiedForCLIVersion != "" {
+	if values.SkillVerifiedForCLIVersion != "" || values.Theme != "" {
 		return s.save(values)
 	}
 	path, err := s.Path()
@@ -108,6 +109,18 @@ func (s Store) SetSkillVerifiedForCLIVersion(version string) error {
 	return s.save(values)
 }
 
+func (s Store) SetTheme(name string) error {
+	values, err := s.Load()
+	if err != nil {
+		return err
+	}
+	values.Theme = strings.TrimSpace(name)
+	if values.Theme == "default" {
+		values.Theme = ""
+	}
+	return s.save(values)
+}
+
 func (s Store) Path() (string, error) {
 	if strings.TrimSpace(s.FilePath) != "" {
 		return s.FilePath, nil
@@ -123,6 +136,13 @@ func (v Values) EffectiveRegistry() string {
 		return DefaultRegistry
 	}
 	return v.Registry
+}
+
+func (v Values) EffectiveTheme() string {
+	if strings.TrimSpace(v.Theme) == "" {
+		return "default"
+	}
+	return strings.TrimSpace(v.Theme)
 }
 
 func (v Values) SkillVerifiedFor(version string) bool {

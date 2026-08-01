@@ -123,6 +123,7 @@ func TestHelpUsesStructuredLayout(t *testing.T) {
 		"auth [command]",
 		"config [command]",
 		"skill [command]",
+		"theme [command]",
 		"uninstall",
 		"update",
 		"Options",

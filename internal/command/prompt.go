@@ -38,3 +38,22 @@ func promptForConfirmation(
 		}
 	}
 }
+
+func promptForValue(
+	input io.Reader,
+	output io.Writer,
+	label string,
+) (string, error) {
+	if _, err := fmt.Fprintf(output, "%s: ", label); err != nil {
+		return "", err
+	}
+	response, err := bufio.NewReader(input).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	value := strings.TrimSpace(response)
+	if value == "" {
+		return "", io.ErrUnexpectedEOF
+	}
+	return value, nil
+}

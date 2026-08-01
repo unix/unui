@@ -57,3 +57,21 @@ func TestPromptForConfirmationRetriesInvalidInput(t *testing.T) {
 		t.Fatalf("output = %q, want %q", output.String(), want)
 	}
 }
+
+func TestPromptForValue(t *testing.T) {
+	var output strings.Builder
+	value, err := promptForValue(
+		strings.NewReader("warm-gray\n"),
+		&output,
+		"Theme name",
+	)
+	if err != nil {
+		t.Fatalf("prompt for value: %v", err)
+	}
+	if value != "warm-gray" {
+		t.Fatalf("unexpected value: %q", value)
+	}
+	if output.String() != "Theme name: " {
+		t.Fatalf("unexpected prompt: %q", output.String())
+	}
+}
