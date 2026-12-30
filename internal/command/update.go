@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/unix/unui/internal/home"
@@ -19,7 +21,8 @@ import (
 
 const (
 	githubLatestReleaseURL = "https://api.github.com/repos/unix/unui/releases/latest"
-	githubUserAgent        = "unui-cli"
+	npmReleaseTimeout      = 5 * time.Second
+	releaseUserAgent       = "unui-cli"
 )
 
 type updateResult struct {
@@ -45,7 +48,7 @@ type githubReleaseResponse struct {
 func (a *app) updateCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "update",
-		Short: "Check GitHub for a newer CLI release",
+		Short: "Check for a newer CLI release",
 		Args:  noArgs,
 		Example: `  unui update
   unui update --json`,
@@ -221,11 +224,56 @@ func (a *app) latestRelease(ctx context.Context) (releaseInfo, error) {
 	if a.fetchRelease != nil {
 		return a.fetchRelease(ctx)
 	}
-	return fetchLatestGitHubRelease(
-		ctx,
-		http.DefaultClient,
-		githubLatestReleaseURL,
-	)
+	return fetchLatestRelease(ctx, http.DefaultClient)
+}
+
+func fetchLatestRelease(ctx context.Context, client *http.Client) (releaseInfo, error) {
+	npmCtx, cancel := context.WithTimeout(ctx, npmReleaseTimeout)
+	release, npmErr := fetchLatestNPMRelease(npmCtx, client)
+	cancel()
+	if npmErr == nil {
+		return release, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return releaseInfo{}, err
+	}
+
+	release, err := fetchLatestGitHubRelease(ctx, client, githubLatestReleaseURL)
+	if err != nil {
+		return releaseInfo{}, fmt.Errorf("npm: %v, GitHub: %w", npmErr, err)
+	}
+	return release, nil
+}
+
+func fetchLatestNPMRelease(ctx context.Context, client *http.Client) (releaseInfo, error) {
+	endpoint := "https://registry.npmjs.org/" + url.PathEscape(installation.NPMPackageName) + "/latest"
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return releaseInfo{}, err
+	}
+	request.Header.Set("Accept", "application/json")
+
+	var value struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if err := readReleaseMetadata(client, request, &value); err != nil {
+		return releaseInfo{}, err
+	}
+	if value.Name != installation.NPMPackageName {
+		return releaseInfo{}, fmt.Errorf("unexpected npm package %q", value.Name)
+	}
+	version, err := cliversion.Semantic(value.Version)
+	if err != nil {
+		return releaseInfo{}, err
+	}
+	if semver.Prerelease(version) != "" {
+		return releaseInfo{}, fmt.Errorf("npm latest points to prerelease %q", version)
+	}
+	return releaseInfo{
+		URL:     "https://github.com/unix/unui/releases/tag/" + version,
+		Version: version,
+	}, nil
 }
 
 func fetchLatestGitHubRelease(
@@ -243,27 +291,11 @@ func fetchLatestGitHubRelease(
 		return releaseInfo{}, fmt.Errorf("create GitHub release request: %w", err)
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", githubUserAgent)
 	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 
-	response, err := client.Do(request)
-	if err != nil {
-		return releaseInfo{}, fmt.Errorf("request latest GitHub release: %w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
-		return releaseInfo{}, fmt.Errorf(
-			"latest GitHub release returned %s",
-			response.Status,
-		)
-	}
-
 	var value githubReleaseResponse
-	if err := json.NewDecoder(
-		io.LimitReader(response.Body, 1<<20),
-	).Decode(&value); err != nil {
-		return releaseInfo{}, fmt.Errorf("decode latest GitHub release: %w", err)
+	if err := readReleaseMetadata(client, request, &value); err != nil {
+		return releaseInfo{}, err
 	}
 	if strings.TrimSpace(value.TagName) == "" {
 		return releaseInfo{}, errors.New("latest GitHub release has no tag name")
@@ -272,6 +304,20 @@ func fetchLatestGitHubRelease(
 		URL:     strings.TrimSpace(value.HTMLURL),
 		Version: strings.TrimSpace(value.TagName),
 	}, nil
+}
+
+func readReleaseMetadata(client *http.Client, request *http.Request, value any) error {
+	request.Header.Set("User-Agent", releaseUserAgent)
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
+		return fmt.Errorf("latest release returned %s", response.Status)
+	}
+	return json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(value)
 }
 
 func displayVersion(version string) string {

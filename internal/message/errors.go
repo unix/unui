@@ -461,15 +461,15 @@ func LatestReleaseInvalid() ErrorText {
 func UpdateCheckFailed() ErrorText {
 	return ErrorText{
 		Title:   "Could not check for updates",
-		Message: "The CLI could not retrieve the latest unUI release from GitHub.",
-		Hint:    "Check your connection and GitHub availability, then try again.",
+		Message: "The CLI could not retrieve the latest unUI release from npm or GitHub.",
+		Hint:    "Check your connection and try again.",
 	}
 }
 
 func UpdateCheckTimedOut() ErrorText {
 	return ErrorText{
 		Title:   "Update check timed out",
-		Message: "GitHub did not return the latest unUI release within 30 seconds.",
+		Message: "The CLI could not determine the latest unUI version within 30 seconds.",
 		Hint:    "Check your connection and try again.",
 	}
 }
@@ -477,7 +477,7 @@ func UpdateCheckTimedOut() ErrorText {
 func UpdateCheckCanceled() ErrorText {
 	return ErrorText{
 		Title:   "Update check canceled",
-		Message: "The command was canceled before GitHub returned the latest unUI release.",
+		Message: "The command was canceled before the update check finished.",
 		Hint:    "Run `unui update` again when you are ready.",
 	}
 }

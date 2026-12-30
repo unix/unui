@@ -6,6 +6,11 @@ between version tags.
 
 ## Unreleased
 
+## v0.6.1 - 2026-12-30
+
+- Check npm first for the latest stable version in `unui update`. Fall back to
+  GitHub if npm takes longer than five seconds or returns unusable metadata.
+
 ## v0.5.1 - 2026-07-29
 
 - Remove the redundant `unui config path` command because `unui config show`

@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/unix/unui/internal/buildinfo"
 	"github.com/unix/unui/internal/installation"
@@ -137,6 +139,115 @@ func TestUpdateJSONTreatsNewerLocalVersionAsCurrent(t *testing.T) {
 	}
 }
 
+type releaseTransport func(*http.Request) (*http.Response, error)
+
+func (f releaseTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+func releaseResponse(status int, body string) *http.Response {
+	recorder := httptest.NewRecorder()
+	recorder.WriteHeader(status)
+	_, _ = recorder.WriteString(body)
+	return recorder.Result()
+}
+
+func TestFetchLatestReleasePrefersNPM(t *testing.T) {
+	client := &http.Client{Transport: releaseTransport(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodGet || r.URL.String() != "https://registry.npmjs.org/@unix%2Funui/latest" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL)
+		}
+		if r.Header.Get("Accept") != "application/json" || r.Header.Get("X-GitHub-Api-Version") != "" {
+			t.Fatalf("unexpected npm headers: %v", r.Header)
+		}
+		deadline, ok := r.Context().Deadline()
+		if !ok || time.Until(deadline) > npmReleaseTimeout {
+			t.Fatal("npm request must leave time for GitHub fallback")
+		}
+		return releaseResponse(http.StatusOK, `{"name":"@unix/unui","version":"1.2.3"}`), nil
+	})}
+
+	release, err := fetchLatestRelease(t.Context(), client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if release.Version != "v1.2.3" || release.URL != "https://github.com/unix/unui/releases/tag/v1.2.3" {
+		t.Fatalf("unexpected npm release: %#v", release)
+	}
+}
+
+func TestFetchLatestReleaseFallsBackToGitHub(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		err    error
+	}{
+		{name: "timeout", err: context.DeadlineExceeded},
+		{name: "rate limited", status: http.StatusTooManyRequests},
+		{name: "invalid JSON", status: http.StatusOK, body: "<html>"},
+		{name: "wrong package", status: http.StatusOK, body: `{"name":"other","version":"2.0.0"}`},
+		{name: "missing version", status: http.StatusOK, body: `{"name":"@unix/unui"}`},
+		{name: "invalid version", status: http.StatusOK, body: `{"name":"@unix/unui","version":"1.2"}`},
+		{name: "prerelease", status: http.StatusOK, body: `{"name":"@unix/unui","version":"2.0.0-rc.1"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			client := &http.Client{Transport: releaseTransport(func(r *http.Request) (*http.Response, error) {
+				calls = append(calls, r.URL.Host)
+				if r.URL.String() == githubLatestReleaseURL {
+					return releaseResponse(http.StatusOK, `{"tag_name":"v1.2.3"}`), nil
+				}
+				if tc.err != nil {
+					return nil, tc.err
+				}
+				return releaseResponse(tc.status, tc.body), nil
+			})}
+
+			release, err := fetchLatestRelease(t.Context(), client)
+			if err != nil || release.Version != "v1.2.3" {
+				t.Fatalf("unexpected fallback result: %#v, %v", release, err)
+			}
+			if strings.Join(calls, ",") != "registry.npmjs.org,api.github.com" {
+				t.Fatalf("unexpected request order: %v", calls)
+			}
+		})
+	}
+}
+
+func TestFetchLatestReleaseStopsOnCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	client := &http.Client{Transport: releaseTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "registry.npmjs.org" {
+			t.Fatalf("unexpected request after cancellation: %s", r.URL)
+		}
+		cancel()
+		return nil, r.Context().Err()
+	})}
+
+	if _, err := fetchLatestRelease(ctx, client); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation, got %v", err)
+	}
+}
+
+func TestFetchLatestReleaseReportsBothFailures(t *testing.T) {
+	client := &http.Client{Transport: releaseTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host == "registry.npmjs.org" {
+			return nil, context.DeadlineExceeded
+		}
+		return releaseResponse(http.StatusForbidden, ""), nil
+	})}
+
+	_, err := fetchLatestRelease(t.Context(), client)
+	if err == nil || !strings.Contains(err.Error(), "npm:") || !strings.Contains(err.Error(), "403") {
+		t.Fatalf("expected both source errors, got %v", err)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("npm timeout alone must not classify the command as timed out")
+	}
+}
+
 func TestFetchLatestGitHubRelease(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(
 		func(writer http.ResponseWriter, request *http.Request) {
@@ -146,7 +257,7 @@ func TestFetchLatestGitHubRelease(t *testing.T) {
 			if request.Header.Get("Accept") != "application/vnd.github+json" {
 				t.Fatalf("unexpected Accept header: %q", request.Header.Get("Accept"))
 			}
-			if request.Header.Get("User-Agent") != githubUserAgent {
+			if request.Header.Get("User-Agent") != releaseUserAgent {
 				t.Fatalf(
 					"unexpected User-Agent header: %q",
 					request.Header.Get("User-Agent"),
